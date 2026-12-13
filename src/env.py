@@ -56,6 +56,19 @@ def render_segments(segs: np.ndarray, world_size, px_per_unit: float = 0.2) -> n
         cv2.line(canvas, (round(x0), round(y0)), (round(x1), round(y1)), (255, 255, 255), 2)
     return canvas
 
+def ImageToEnv(imageurl, cell=100.0, border=True, wall_is_white=True):
+    occ = load_occupancy(imageurl, wall_is_white=wall_is_white)
+    segs = grid_to_segments(occ, cell=cell, border=border)
+    return occ, segs
+
+def free_spawn(occ, cell=100.0):
+    """center of the free cell closest to the middle of the map, in world units"""
+    free = np.argwhere(~occ)                       # (row, col)
+    if len(free) == 0:
+        raise ValueError("map has no free cells")
+    mid = np.array(occ.shape) / 2
+    r, c = free[np.argmin(np.linalg.norm(free + 0.5 - mid, axis=1))]
+    return np.array([c + 0.5, r + 0.5]) * cell     # x = col, y = row
 
 if __name__ == "__main__":
     CELL = 100.0
