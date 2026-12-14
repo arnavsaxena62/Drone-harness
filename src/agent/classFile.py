@@ -34,14 +34,15 @@ class CollisionException(Exception):
 
 
 class Agent:
-    def __init__(self, radius=0.15, max_accel=2.0, max_jerk=None):
+    def __init__(self, radius=0.15, max_accel=2.0, max_jerk=None, bounds=None):
         self.position = np.array([0.0, 0.0])
         self.velocity = np.array([0.0, 0.0])
         self.accel = np.array([0.0, 0.0])      # persists between ticks
         self.facing = np.array([1.0, 0.0])
         self.radius = radius
         self.max_accel = max_accel
-        self.max_jerk = max_jerk              
+        self.max_jerk = max_jerk
+        self.bounds = bounds                  # (xmin, xmax, ymin, ymax) or None
 
     def algorithm(self, walls):
         """read sensors and change self.accel. Default: leave it alone."""
@@ -75,14 +76,27 @@ class Agent:
         walls:  (S, 2, 2) segments
         target: where the agent wants to move to. If None, checks the
                 current position only.
-        True if the agent (a circle of self.radius) touches any wall
-        at the target or anywhere along the move.
+        True if the agent (a circle of self.radius) touches any wall or
+        leaves self.bounds, at the target or anywhere along the move.
         """
+        p0 = np.asarray(self.position, dtype=float)
+        p1 = p0 if target is None else np.asarray(target, dtype=float)
+
+        # Environment edges act like walls even when no segments exist there.
+        # A straight move over a convex rectangle reaches its extremes at the
+        # endpoints, so checking both is enough to catch leaving the area.
+        if self.bounds is not None:
+            xmin, xmax, ymin, ymax = self.bounds
+            r = self.radius
+            low = np.minimum(p0, p1)
+            high = np.maximum(p0, p1)
+            if (np.any(low < [xmin + r, ymin + r])
+                    or np.any(high > [xmax - r, ymax - r])):
+                return True
+
         if len(walls) == 0:
             return False
 
-        p0 = self.position
-        p1 = p0 if target is None else np.asarray(target, dtype=float)
         a, b = walls[:, 0], walls[:, 1]
 
         # 1. the move crosses a wall (catches tunneling)

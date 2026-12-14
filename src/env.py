@@ -61,6 +61,7 @@ def ImageToEnv(imageurl, cell=100.0, border=True, wall_is_white=True):
     segs = grid_to_segments(occ, cell=cell, border=border)
     return occ, segs
 
+
 def free_spawn(occ, cell=100.0):
     """center of the free cell closest to the middle of the map, in world units"""
     free = np.argwhere(~occ)                       # (row, col)
