@@ -57,12 +57,12 @@ def save_array_as_image(array, path, invert=False):
 if __name__ == "__main__":
     # 1s form a white diagonal on a black background.
     sample = [
-        [1, 1, 1, 1, 1],
-        [1, 1, 1, 1, 1],
+        [1, 1, 1, 1, 0],
+        [1, 1, 1, 1, 0],
         [0, 0, 0, 0, 0],
-        [1, 1, 1, 1, 1],
-        [1, 1, 1, 1, 1],
+        [0, 1, 0, 1, 1],
+        [0, 1, 1, 1, 1],
     ]
     # print(save_array_as_image(sample, "binary_image.png"))
     # 1s become black and 0s become white when invert=True.
-    print(save_array_as_image(sample, "map.png", invert=True))
+    print(save_array_as_image(sample, "map.png", invert=False))

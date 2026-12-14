@@ -34,15 +34,20 @@ class CollisionException(Exception):
 
 
 class Agent:
-    def __init__(self, radius=0.15, max_accel=2.0, max_jerk=None, bounds=None):
+    def __init__(self, radius=0.15, 
+                 max_accel=2.0, 
+                 max_jerk=None, 
+                 bounds=None,
+                 goal = None):
         self.position = np.array([0.0, 0.0])
         self.velocity = np.array([0.0, 0.0])
-        self.accel = np.array([0.0, 0.0])      # persists between ticks
+        self.accel = np.array([0.0, 0.0])  # persists between ticks
         self.facing = np.array([1.0, 0.0])
         self.radius = radius
         self.max_accel = max_accel
         self.max_jerk = max_jerk
-        self.bounds = bounds                  # (xmin, xmax, ymin, ymax) or None
+        self.bounds = bounds 
+        self.goal = goal
 
     def algorithm(self, walls):
         """read sensors and change self.accel. Default: leave it alone."""
@@ -82,16 +87,15 @@ class Agent:
         p0 = np.asarray(self.position, dtype=float)
         p1 = p0 if target is None else np.asarray(target, dtype=float)
 
-        # Environment edges act like walls even when no segments exist there.
-        # A straight move over a convex rectangle reaches its extremes at the
-        # endpoints, so checking both is enough to catch leaving the area.
+        
         if self.bounds is not None:
             xmin, xmax, ymin, ymax = self.bounds
             r = self.radius
             low = np.minimum(p0, p1)
             high = np.maximum(p0, p1)
-            if (np.any(low < [xmin + r, ymin + r])
-                    or np.any(high > [xmax - r, ymax - r])):
+            if np.any(low < [xmin + r, ymin + r]) or np.any(
+                high > [xmax - r, ymax - r]
+            ):
                 return True
 
         if len(walls) == 0:
@@ -99,7 +103,6 @@ class Agent:
 
         a, b = walls[:, 0], walls[:, 1]
 
-        # 1. the move crosses a wall (catches tunneling)
         d, e = p1 - p0, b - a
         denom = _cross(d, e)
         ok = np.abs(denom) > eps
@@ -109,8 +112,7 @@ class Agent:
         if np.any(ok & (t >= 0) & (t <= 1) & (u >= 0) & (u <= 1)):
             return True
 
-        # 2. no crossing, so the closest approach is at one of four endpoints:
-        #    the move ends to the walls, and the wall ends to the move
+      
         ends = np.stack([p0, p1])
         wall_ends = np.concatenate([a, b])
         move = np.stack([p0, p1])[None]  # (1, 2, 2)

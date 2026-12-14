@@ -12,8 +12,9 @@ def render_route(
     cell: float = 100.0,
     px_per_cell: float = 40.0,
     line_color: tuple[int, int, int] = (255, 0, 0),
+    goal: np.ndarray | Sequence[float] | None = None,
 ) -> np.ndarray:
-    """Draw ``path`` on top of ``image_path`` and return a BGR image.
+    """Draw ``path`` and the goal on top of ``image_path``.
 
     Args:
         path: (N, 2) array of points in world units, each ``[x, y]``
@@ -22,9 +23,10 @@ def render_route(
         cell: World units per image pixel (matches ``cell`` in env.py).
         px_per_cell: Display pixels per map cell (zoom factor).
         line_color: BGR color for the route line and dots.
+        goal: Optional ``[x, y]`` destination, drawn as a cyan crosshair.
 
     Returns:
-        A BGR uint8 image with the background resized and the route drawn.
+        A BGR uint8 image with the background resized, path and goal drawn.
     """
     if cell <= 0:
         raise ValueError("cell must be positive")
@@ -41,6 +43,16 @@ def render_route(
         fy=px_per_cell,
         interpolation=cv2.INTER_NEAREST,
     )
+
+    if goal is not None:
+        goal_point: np.ndarray[tuple[int], np.dtype[np.float64]] = np.asarray(goal, dtype=float)
+        if goal_point.shape != (2,):
+            raise ValueError(f"Expected goal [x, y], got shape {goal_point.shape}")
+        goal_px: list[int] = np.rint(goal_point / cell * px_per_cell).astype(int).tolist()
+        gx, gy = goal_px
+        _ = cv2.circle(canvas, (gx, gy), 8, (255, 255, 0), 2)
+        _ = cv2.line(canvas, (gx - 12, gy), (gx + 12, gy), (255, 255, 0), 1)
+        _ = cv2.line(canvas, (gx, gy - 12), (gx, gy + 12), (255, 255, 0), 1)
 
     points: np.ndarray[tuple[int, int], np.dtype[np.float64]] = np.asarray(path, dtype=float)
     if points.size == 0:
@@ -72,9 +84,17 @@ def show_route(
     cell: float = 100.0,
     px_per_cell: float = 40.0,
     line_color: tuple[int, int, int] = (255, 0, 0),
+    goal: np.ndarray | Sequence[float] | None = None,
 ) -> np.ndarray:
     """Render ``path`` and show it in an OpenCV window until a key is pressed."""
-    canvas = render_route(path, image_path, cell, px_per_cell, line_color)
+    canvas = render_route(
+        path,
+        image_path=image_path,
+        cell=cell,
+        px_per_cell=px_per_cell,
+        line_color=line_color,
+        goal=goal,
+    )
     cv2.imshow(window_name, canvas)
     _ = cv2.waitKey(0)
     cv2.destroyAllWindows()
@@ -89,4 +109,4 @@ if __name__ == "__main__":
         [1.5, 3.5],
         [3.5, 3.5],
     ])
-    _ = show_route(sample, cell=1.0)
+    _ = show_route(sample, cell=1.0, goal=np.array([4.5, 0.5]))

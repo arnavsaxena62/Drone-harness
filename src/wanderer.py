@@ -4,6 +4,8 @@ from .agent import Agent, rotate
 
 
 class Wanderer(Agent):
+    """Agent that avoids walls with sensor rays and steers toward ``self.goal``."""
+
     def __init__(self, cell=1.0, n_rays=16, **kwargs):
         super().__init__(**kwargs)
         self.n_rays = n_rays
@@ -24,10 +26,31 @@ class Wanderer(Agent):
 
         # rotate from facing frame into world frame
         heading = np.arctan2(self.facing[1], self.facing[0])
-        push = rotate(push_local, heading)
+        avoidance = rotate(push_local, heading)
 
-        # accelerate along facing until cruise speed is reached
-        speed = np.linalg.norm(self.velocity)
-        cruise = self.facing * (self.cruise_speed - speed)
+        # Desired heading: toward the goal when one is set, else keep wandering.
+        if self.goal is None:
+            forward = self.facing
+            goal_dist = np.inf
+        else:
+            to_goal = np.asarray(self.goal, dtype=float) - self.position
+            goal_dist = float(np.linalg.norm(to_goal))
+            forward = to_goal / goal_dist if goal_dist > 1e-9 else np.zeros(2)
 
-        self.accel = cruise + self.max_accel * push
+        # Blend goal attraction with wall avoidance; near walls the push dominates.
+        steer = forward + avoidance
+        steer_norm = float(np.linalg.norm(steer))
+        if steer_norm > 1e-9:
+            steer = steer / steer_norm
+        elif goal_dist > 1e-9:
+            steer = forward
+        else:
+            steer = np.zeros(2)
+
+        # Ease off the throttle on approach so it settles at the goal instead
+        # of oscillating around it. With no goal it just holds cruise speed.
+        speed = self.cruise_speed
+        if np.isfinite(goal_dist):
+            speed *= min(1.0, goal_dist / self.sense_range)
+
+        self.accel = steer * speed - self.velocity
