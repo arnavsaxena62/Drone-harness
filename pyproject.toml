@@ -1,10 +1,31 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
 [project]
 name = "dronesim"
 version = "0.1.0"
-description = "Add your description here"
+description = "2D drone simulator with A* planning and reactive navigation"
 readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [
     "numpy>=2.4.6",
     "opencv-python>=5.1.0.95",
 ]
+
+[project.scripts]
+dronesim = "src.main:main"
+
+[dependency-groups]
+dev = [
+    "pytest>=8.0",
+]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+
+[tool.uv]
+package = true
+
+[tool.setuptools]
+packages = ["src", "src.agent"]

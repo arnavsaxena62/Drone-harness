@@ -1,3 +1,7 @@
+"""Reactive agent that avoids walls using sensors and steers toward a goal."""
+
+from __future__ import annotations
+
 import numpy as np
 
 from .agent import Agent, rotate
@@ -6,29 +10,29 @@ from .agent import Agent, rotate
 class Wanderer(Agent):
     """Agent that avoids walls with sensor rays and steers toward ``self.goal``."""
 
-    def __init__(self, cell=1.0, n_rays=16, **kwargs):
+    def __init__(self, cell: float = 1.0, n_rays: int = 16, **kwargs):
         super().__init__(**kwargs)
         self.n_rays = n_rays
-        self.sense_range = 3.0 * cell  # how far it looks
-        self.cruise_speed = 1.0 * cell  # speed it tries to hold
+        # Precomputed once instead of rebuilt on every tick.
+        self.angles = np.linspace(-np.pi, np.pi, n_rays, endpoint=False)
+        self._ray_dirs = np.stack([np.cos(self.angles), np.sin(self.angles)], axis=1)
+        self.sense_range = 3.0 * cell
+        self.cruise_speed = 1.0 * cell
 
-    def algorithm(self, walls):
-        # same angles scan() uses, relative to facing
-        angles = np.linspace(-np.pi, np.pi, self.n_rays, endpoint=False)
-        dist = self.scan(walls, self.n_rays, max_range=self.sense_range)
-
-        # 0 = nothing in range, 1 = touching
+    def algorithm(self, env) -> None:
+        # Batched ray distances -> repulsion in the agent's facing frame.
+        dist = self.scan(env, self.n_rays, max_range=self.sense_range)
         closeness = 1.0 - dist / self.sense_range
+        push_local = -(closeness[:, None] * self._ray_dirs).sum(axis=0)
 
-        # each ray pushes the drone away from where it points
-        dirs = np.stack([np.cos(angles), np.sin(angles)], axis=1)
-        push_local = -(closeness[:, None] * dirs).sum(axis=0)
-
-        # rotate from facing frame into world frame
         heading = np.arctan2(self.facing[1], self.facing[0])
         avoidance = rotate(push_local, heading)
 
-        # Desired heading: toward the goal when one is set, else keep wandering.
+        # Smooth SDF gradient gives a stable, continuous push near walls.
+        wall_dist = env.distance_at(self.position)
+        near = float(np.clip(1.0 - max(wall_dist, 0.0) / self.sense_range, 0.0, 1.0))
+        avoidance = avoidance + env.gradient_at(self.position) * near
+
         if self.goal is None:
             forward = self.facing
             goal_dist = np.inf
@@ -47,8 +51,7 @@ class Wanderer(Agent):
         else:
             steer = np.zeros(2)
 
-        # Ease off the throttle on approach so it settles at the goal instead
-        # of oscillating around it. With no goal it just holds cruise speed.
+        # Ease off the throttle on approach so it settles at the goal.
         speed = self.cruise_speed
         if np.isfinite(goal_dist):
             speed *= min(1.0, goal_dist / self.sense_range)
