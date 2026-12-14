@@ -1,5 +1,7 @@
 # DroneSim
 
+![Example route planned through the map by the A* agent](path.png)
+
 A small 2D drone simulator with grid-based A* planning and a reactive sensor
 agent. Maps are binary images (white = wall), loaded into an `Environment`
 that owns the grid, wall geometry, signed distance field, and coordinate

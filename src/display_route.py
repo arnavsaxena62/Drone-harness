@@ -17,21 +17,28 @@ def render_route(
     goal: np.ndarray | Sequence[float] | None = None,
     env=None,
 ) -> np.ndarray:
-    """Draw ``path`` and an optional ``goal`` on top of ``image_path``.
+    """Draw ``path`` and an optional ``goal`` over the map background.
 
-    When ``env`` is supplied its cell size, image path and coordinate
-    transforms are used, so display code never repeats world-to-pixel math.
+    When ``env`` is supplied, the background is generated directly from its
+    occupancy matrix (wall cells white, free cells black), so it always
+    matches the map the agent actually planned on. Its cell size and
+    coordinate transforms are used as well. Without ``env``, ``image_path``
+    is loaded as a grayscale background instead.
     """
     if env is not None:
         cell = env.cell
-        image_path = env.image_path or image_path
 
     if cell <= 0:
         raise ValueError("cell must be positive")
 
-    background = cv2.imread(str(image_path), cv2.IMREAD_GRAYSCALE)
-    if background is None:
-        raise FileNotFoundError(f"Could not read {image_path}")
+    if env is not None:
+        # One pixel per cell; cv2.resize below scales it by px_per_cell.
+        # White walls / black free space matches the map.png convention.
+        background = env.occupancy.astype(np.uint8) * 255
+    else:
+        background = cv2.imread(str(image_path), cv2.IMREAD_GRAYSCALE)
+        if background is None:
+            raise FileNotFoundError(f"Could not read {image_path}")
 
     canvas = cv2.cvtColor(background, cv2.COLOR_GRAY2BGR)
     canvas = cv2.resize(

@@ -23,6 +23,7 @@ import numpy as np
 # Raster / image helpers
 # ---------------------------------------------------------------------------
 
+
 def load_occupancy(path, wall_is_white: bool = True) -> np.ndarray:
     """Load a grayscale image and threshold it into a bool occupancy grid."""
     img = cv2.imread(str(path), cv2.IMREAD_GRAYSCALE)
@@ -38,15 +39,17 @@ def _runs(mask: np.ndarray):
     return np.flatnonzero(d == 1), np.flatnonzero(d == -1)
 
 
-def grid_to_segments(occ: np.ndarray, cell: float = 1.0, border: bool = False) -> np.ndarray:
+def grid_to_segments(
+    occ: np.ndarray, cell: float = 1.0, border: bool = False
+) -> np.ndarray:
     """Convert an occupancy grid into wall segments ``[[x0,y0],[x1,y1]]``."""
     rows, cols = occ.shape
     p = np.pad(occ, 1, constant_values=border)
 
     # Horizontal edges: between row k-1 and row k, at y = k.
-    h = p[:-1, 1:-1] != p[1:, 1:-1]          # (rows + 1, cols)
+    h = p[:-1, 1:-1] != p[1:, 1:-1]  # (rows + 1, cols)
     # Vertical edges: between col k-1 and col k, at x = k.
-    v = p[1:-1, :-1] != p[1:-1, 1:]          # (rows, cols + 1)
+    v = p[1:-1, :-1] != p[1:-1, 1:]  # (rows, cols + 1)
 
     segs = []
     for k in range(rows + 1):
@@ -61,18 +64,23 @@ def grid_to_segments(occ: np.ndarray, cell: float = 1.0, border: bool = False) -
     return np.asarray(segs, dtype=float) * cell
 
 
-def render_segments(segs: np.ndarray, world_size, px_per_unit: float = 0.2) -> np.ndarray:
+def render_segments(
+    segs: np.ndarray, world_size, px_per_unit: float = 0.2
+) -> np.ndarray:
     """Debug rendering of wall segments onto a black canvas."""
     w, h = world_size
     canvas = np.zeros((int(h * px_per_unit) + 1, int(w * px_per_unit) + 1, 3), np.uint8)
     for (x0, y0), (x1, y1) in np.asarray(segs) * px_per_unit:
-        cv2.line(canvas, (round(x0), round(y0)), (round(x1), round(y1)), (255, 255, 255), 2)
+        cv2.line(
+            canvas, (round(x0), round(y0)), (round(x1), round(y1)), (255, 255, 255), 2
+        )
     return canvas
 
 
 # ---------------------------------------------------------------------------
 # Rasterising segments (used by Environment.from_walls and legacy helpers)
 # ---------------------------------------------------------------------------
+
 
 def _as_segments(walls) -> np.ndarray:
     segs = np.asarray(walls, dtype=float)
@@ -81,12 +89,14 @@ def _as_segments(walls) -> np.ndarray:
 
 def _box_segments(bounds) -> np.ndarray:
     xmin, xmax, ymin, ymax = bounds
-    return np.array([
-        [[xmin, ymin], [xmax, ymin]],
-        [[xmax, ymin], [xmax, ymax]],
-        [[xmax, ymax], [xmin, ymax]],
-        [[xmin, ymax], [xmin, ymin]],
-    ])
+    return np.array(
+        [
+            [[xmin, ymin], [xmax, ymin]],
+            [[xmax, ymin], [xmax, ymax]],
+            [[xmax, ymax], [xmin, ymax]],
+            [[xmin, ymax], [xmin, ymin]],
+        ]
+    )
 
 
 def _inside_wall_mask(segs, bounds, centers_x, centers_y) -> np.ndarray:
@@ -116,14 +126,18 @@ def _near_wall_mask(segs, radius, centers_x, centers_y) -> np.ndarray:
     for row, y in enumerate(centers_y):
         points = np.column_stack([centers_x, np.full(len(centers_x), y)])
         from_start = points[:, None, :] - start[None, :, :]
-        t = np.clip(np.einsum("ksj,sj->ks", from_start, direction) / length_sq, 0.0, 1.0)
+        t = np.clip(
+            np.einsum("ksj,sj->ks", from_start, direction) / length_sq, 0.0, 1.0
+        )
         closest = start[None, :, :] + t[..., None] * direction[None, :, :]
         distance = np.linalg.norm(points[:, None, :] - closest, axis=2).min(axis=1)
         mask[row] = distance <= radius
     return mask
 
 
-def occupancy_from_segments(walls, bounds, cell: float = 100.0, radius: float = 0.0) -> np.ndarray:
+def occupancy_from_segments(
+    walls, bounds, cell: float = 100.0, radius: float = 0.0
+) -> np.ndarray:
     """Turn wall segments into a bool grid (True = blocked)."""
     if cell <= 0:
         raise ValueError("cell must be positive")
@@ -156,6 +170,7 @@ def _nearest_indices(old_centers: np.ndarray, new_centers: np.ndarray) -> np.nda
 # Environment
 # ---------------------------------------------------------------------------
 
+
 class Environment:
     """Immutable-in-practice container for map data and coordinate transforms.
 
@@ -185,8 +200,10 @@ class Environment:
         self.origin = (float(origin[0]), float(origin[1]))
         self.image_path = str(image_path) if image_path is not None else None
         self.border = bool(border)
-        self.walls = _as_segments(walls) if walls is not None else grid_to_segments(
-            occ, cell=cell, border=self.border
+        self.walls = (
+            _as_segments(walls)
+            if walls is not None
+            else grid_to_segments(occ, cell=cell, border=self.border)
         )
         self.sdf, self._grad_y, self._grad_x = self._build_layers()
         self._inflated: dict[float, np.ndarray] = {}
@@ -208,24 +225,38 @@ class Environment:
         return obj
 
     @classmethod
-    def from_image(cls, path, cell: float = 100.0, border: bool = True,
-                   wall_is_white: bool = True) -> Environment:
+    def from_image(
+        cls, path, cell: float = 100.0, border: bool = True, wall_is_white: bool = True
+    ) -> Environment:
         occ = load_occupancy(path, wall_is_white=wall_is_white)
         return cls(occ, cell=cell, origin=(0.0, 0.0), image_path=path, border=border)
 
     @classmethod
-    def from_occupancy(cls, occ, cell: float = 1.0, border: bool = False,
-                       origin=(0.0, 0.0), image_path=None) -> Environment:
+    def from_occupancy(
+        cls,
+        occ,
+        cell: float = 1.0,
+        border: bool = False,
+        origin=(0.0, 0.0),
+        image_path=None,
+    ) -> Environment:
         return cls(occ, cell=cell, origin=origin, image_path=image_path, border=border)
 
     @classmethod
-    def from_walls(cls, walls, bounds, cell: float = 100.0, clearance: float = 0.0,
-                   image_path=None) -> Environment:
+    def from_walls(
+        cls, walls, bounds, cell: float = 100.0, clearance: float = 0.0, image_path=None
+    ) -> Environment:
         """Build an environment from wall geometry by rasterising it once."""
         segs = _as_segments(walls)
         occ = occupancy_from_segments(segs, bounds, cell, clearance)
-        return cls(occ, cell=cell, origin=(bounds[0], bounds[2]),
-                   image_path=image_path, border=True, walls=segs)
+        return cls(
+            occ,
+            cell=cell,
+            origin=(bounds[0], bounds[2]),
+            image_path=image_path,
+            border=True,
+            walls=segs,
+        )
 
     # -- transformations ---------------------------------------------------
 
@@ -246,17 +277,26 @@ class Environment:
         pivot = np.zeros(2) if pivot is None else np.asarray(pivot, dtype=float)
 
         origin = pivot + (np.asarray(self.origin, dtype=float) - pivot) * factor
-        walls = (np.zeros((0, 2, 2)) if len(self.walls) == 0
-                 else pivot + (self.walls - pivot) * factor)
+        walls = (
+            np.zeros((0, 2, 2))
+            if len(self.walls) == 0
+            else pivot + (self.walls - pivot) * factor
+        )
         sdf = (self.sdf * factor).astype(np.float32)
 
         return type(self)._from_layers(
-            self.occupancy.copy(), self.cell * factor, tuple(origin),
-            self.image_path, self.border, walls,
+            self.occupancy.copy(),
+            self.cell * factor,
+            tuple(origin),
+            self.image_path,
+            self.border,
+            walls,
             (sdf, self._grad_y.copy(), self._grad_x.copy()),
         )
 
-    def resample(self, cell: float | None = None, *, factor: float | None = None) -> Environment:
+    def resample(
+        self, cell: float | None = None, *, factor: float | None = None
+    ) -> Environment:
         """Return a copy with a different grid resolution but the same extent.
 
         Pass either an absolute ``cell`` size or a relative ``factor``. The new
@@ -294,14 +334,18 @@ class Environment:
                     occ |= self.occupancy[np.ix_(rr, cc)]
 
         return type(self)(
-            occ, cell=new_cell, origin=self.origin,
-            image_path=self.image_path, border=self.border,
+            occ,
+            cell=new_cell,
+            origin=self.origin,
+            image_path=self.image_path,
+            border=self.border,
         )
 
     def _build_layers(self):
         """Compute the signed distance field and its gradients (once)."""
-        padded = np.pad(self.occupancy.astype(np.uint8), 1,
-                        constant_values=int(self.border))
+        padded = np.pad(
+            self.occupancy.astype(np.uint8), 1, constant_values=int(self.border)
+        )
         free = (padded == 0).astype(np.uint8)
         wall = (padded == 1).astype(np.uint8)
         # OpenCV returns FLT_MAX for a mask with no foreground at all, so cap
@@ -349,17 +393,21 @@ class Environment:
         return row, col
 
     def cell_center_world(self, row: int, col: int) -> np.ndarray:
-        return np.array([
-            self.origin[0] + (col + 0.5) * self.cell,
-            self.origin[1] + (row + 0.5) * self.cell,
-        ])
+        return np.array(
+            [
+                self.origin[0] + (col + 0.5) * self.cell,
+                self.origin[1] + (row + 0.5) * self.cell,
+            ]
+        )
 
     def world_to_px(self, point, px_per_cell: float) -> np.ndarray:
         x, y = np.asarray(point, dtype=float)
-        return np.array([
-            (x - self.origin[0]) / self.cell * px_per_cell,
-            (y - self.origin[1]) / self.cell * px_per_cell,
-        ])
+        return np.array(
+            [
+                (x - self.origin[0]) / self.cell * px_per_cell,
+                (y - self.origin[1]) / self.cell * px_per_cell,
+            ]
+        )
 
     def worlds_to_px(self, points, px_per_cell: float) -> np.ndarray:
         pts = np.asarray(points, dtype=float).reshape(-1, 2)
@@ -391,8 +439,9 @@ class Environment:
 
     def gradient_at(self, point) -> np.ndarray:
         """Gradient of the SDF: unit-ish direction away from the nearest wall."""
-        return np.array([self._sample(self._grad_x, point),
-                         self._sample(self._grad_y, point)])
+        return np.array(
+            [self._sample(self._grad_x, point), self._sample(self._grad_y, point)]
+        )
 
     def blocked(self, clearance: float = 0.0) -> np.ndarray:
         """Cached bool grid of cells closer than ``clearance`` to a wall."""
@@ -420,8 +469,9 @@ class Environment:
         r, c = free[np.argmin(np.linalg.norm(free + 0.5 - mid, axis=1))]
         return self.cell_center_world(r, c)
 
-    def ray_clearance(self, point, angle: float, max_range: float,
-                      clearance: float = 0.0) -> float:
+    def ray_clearance(
+        self, point, angle: float, max_range: float, clearance: float = 0.0
+    ) -> float:
         """Cheap SDF-based ray distance: first sample within ``clearance``."""
         direction = np.array([np.cos(angle), np.sin(angle)])
         step = max(self.cell / 2, 1e-6)
@@ -429,4 +479,3 @@ class Environment:
             if self.distance_at(np.asarray(point) + direction * s) < clearance:
                 return float(s)
         return float(max_range)
-
