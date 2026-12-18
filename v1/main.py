@@ -3,10 +3,10 @@
 import cv2
 import numpy as np
 
-from src.agent import CollisionException
-from src.astar import AStarAgent
-from src.display_route import render_route
-from src.env import Environment
+from v1.agent import CollisionException
+from v1.astar import AStarAgent
+from v1.display_route import render_route
+from v1.env import Environment
 
 CELL = 10.0
 

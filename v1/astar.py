@@ -6,8 +6,8 @@ import heapq
 
 import numpy as np
 
-from src.agent import Agent
-from src.env import Environment
+from v1.agent import Agent
+from v1.env import Environment
 
 SQRT2 = 2**0.5
 STRAIGHT_MOVES = [(0, 1, 1.0), (1, 0, 1.0), (0, -1, 1.0), (-1, 0, 1.0)]
@@ -25,9 +25,7 @@ def _step_is_allowed(grid, row, col, dr, dc) -> bool:
         return False
     if grid[new_row, new_col]:
         return False
-    if dr and dc and (grid[row + dr, col] or grid[row, col + dc]):
-        return False
-    return True
+    return not (dr and dc and (grid[row + dr, col] or grid[row, col + dc]))
 
 
 def _rebuild_path(came_from, start_rc, goal_rc):
