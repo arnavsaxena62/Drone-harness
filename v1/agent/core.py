@@ -1,6 +1,6 @@
 """Agent physics, collision detection and sensors.
 
-Agents receive an :class:`~src.env.Environment`. Collision uses a cheap signed
+Agents receive an :class:`~v1.env.Environment`. Collision uses a cheap signed
 distance field query as a broad phase and exact segment intersection as a
 narrow phase, so cost no longer scales with the number of wall segments.
 """

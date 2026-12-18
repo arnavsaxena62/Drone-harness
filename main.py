@@ -1,6 +1,6 @@
 """Entry point for the drone simulator."""
 
-from v1.main import main
+from src.main import main
 
 if __name__ == "__main__":
     main()

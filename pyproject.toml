@@ -28,4 +28,4 @@ pythonpath = ["."]
 package = true
 
 [tool.setuptools]
-packages = ["src", "src.agent"]
+packages = ["src"]

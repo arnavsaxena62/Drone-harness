@@ -96,7 +96,7 @@ class AStarAgent(Agent):
     """Plans a route to ``self.goal`` and follows its waypoints.
 
     ``clearance`` inflates walls during planning; ``radius`` is the physical
-    collision radius passed to :class:`~src.agent.Agent`. They are independent.
+    collision radius passed to :class:`~v1.agent.Agent`. They are independent.
     """
 
     def __init__(

@@ -1,11 +1,12 @@
 # DroneSim
 
-![Example route planned through the map by the A* agent](path.png)
+![Example route planned through the map by the A* agent](v1/path.png)
 
-A small 2D drone simulator with grid-based A* planning and a reactive sensor
-agent. Maps are binary images (white = wall), loaded into an `Environment`
-that owns the grid, wall geometry, signed distance field, and coordinate
-transforms.
+A small 2D drone simulator. The current implementation in `src/` is a
+grid-based simulator; the previous A*/reactive-agent version is archived in
+`v1/`. In that legacy version, maps are binary images (white = wall) loaded
+into an `Environment` that owns the grid, wall geometry, signed distance
+field, and coordinate transforms.
 
 ## Install
 
@@ -16,16 +17,20 @@ uv sync
 ## Run
 
 ```bash
-uv run python main.py          # or: uv run dronesim
-uv run python -m src.main      # saves the agent's route to path.png
+uv run python main.py          # v2 entry point (or: uv run dronesim)
+uv run python -m src.main      # run one full operation (as a module too)
 ```
 
-Other demos:
+Each run queues several operations, each picking two shelves at random. A
+small pool of drones services the queue: an idle drone takes the next
+operation, visits both shelves' access cells, then returns to its own `D`
+platform. One central loop assigns work, steps each drone once per tick, and
+ends only when both the queue and the active set are empty.
+
+Legacy (v1) demo:
 
 ```bash
-uv run python -m examples.inspect_env   # inspect environment layers and scaling
-uv run python -m examples.run_astar     # plan and follow a route
-uv run python -m examples.show_route    # write route_preview.png
+uv run python -m v1.main       # A* route planner (saves path.png)
 ```
 
 ## Tests
@@ -36,17 +41,27 @@ uv run pytest
 
 ## Architecture
 
-- **`src/env.py`** — `Environment` is the single source of truth. It caches
+The current v2 implementation lives in `src/`:
+
+- **`src/main.py`** — entry point, the `agent` class, and `render()`, which
+  draws all live agent instances on the shared grid as `a`. `plan(target)`
+  builds a generator of `MOVES` action indices; each `step()` consumes one.
+  Moves into a wall or into a cell held by another agent raise
+  `CollisionException`; a blocked planned move is retried on the next step.
+
+The archived v1 implementation lives in `v1/`:
+
+- **`v1/env.py`** — `Environment` is the single source of truth. It caches
   the wall segments, signed distance field (SDF, positive in free space), its
   gradients, and inflated occupancy grids. It also owns all coordinate
   conversions (`world_to_cell`, `cell_center_world`, `world_to_px`).
-- **`src/agent/core.py`** — physics, collision (SDF broad phase plus
+- **`v1/agent/core.py`** — physics, collision (SDF broad phase plus
   exact segment narrow phase), and vectorized ray casting.
-- **`src/astar.py`** — A* over `env.blocked(clearance)` plus `AStarAgent`,
+- **`v1/astar.py`** — A* over `env.blocked(clearance)` plus `AStarAgent`,
   which follows waypoints with corner-aware braking.
-- **`src/wanderer.py`** — reactive agent mixing batched sensor rays with the
+- **`v1/wanderer.py`** — reactive agent mixing batched sensor rays with the
   SDF gradient for smooth wall avoidance.
-- **`src/display_route.py`** — OpenCV visualisation.
+- **`v1/display_route.py`** — OpenCV visualisation.
 
 ## Coordinate systems
 
